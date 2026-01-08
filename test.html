@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Todo App Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .test-result {
+            margin: 5px 0;
+            padding: 5px;
+        }
+        .pass { color: green; }
+        .fail { color: red; }
+        h2 { color: #333; }
+    </style>
+</head>
+<body>
+    <h1>Todo Application Test Suite</h1>
+    <div id="test-results"></div>
+
+    <script>
+        // Load the app.js content for testing
+        const testResults = document.getElementById('test-results');
+        
+        function addTestResult(section, testName, passed, message = '') {
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `test-result ${passed ? 'pass' : 'fail'}`;
+            resultDiv.textContent = `${passed ? '✓' : '✗'} ${testName}${message ? ': ' + message : ''}`;
+            section.appendChild(resultDiv);
+        }
+
+        function createTestSection(title) {
+            const section = document.createElement('div');
+            section.className = 'test-section';
+            const h2 = document.createElement('h2');
+            h2.textContent = title;
+            section.appendChild(h2);
+            testResults.appendChild(section);
+            return section;
+        }
+
+        // Load app.js components
+        fetch('app.js')
+            .then(response => response.text())
+            .then(code => {
+                // Execute the app code
+                eval(code);
+
+                // Clear localStorage before tests
+                localStorage.removeItem('todos');
+
+                // Test 1: Storage Service
+                const storageSection = createTestSection('Storage Service Tests');
+                
+                const testTodos = [
+                    { id: '1', description: 'Test 1', completed: false, createdAt: Date.now() },
+                    { id: '2', description: 'Test 2', completed: true, createdAt: Date.now() }
+                ];
+                
+                StorageService.saveTodos(testTodos);
+                const loaded = StorageService.loadTodos();
+                addTestResult(storageSection, 'Save and load todos', loaded.length === 2);
+                addTestResult(storageSection, 'Data integrity', loaded[0].description === 'Test 1');
+
+                // Test corrupted data
+                localStorage.setItem('todos', 'invalid json');
+                const corrupted = StorageService.loadTodos();
+                addTestResult(storageSection, 'Handle corrupted data', Array.isArray(corrupted) && corrupted.length === 0);
+
+                // Test 2: Todo Manager
+                localStorage.removeItem('todos');
+                TodoManager.todos = [];
+                const managerSection = createTestSection('Todo Manager Tests');
+
+                // Test createTodo
+                try {
+                    const todo = TodoManager.createTodo('  Valid Todo  ');
+                    addTestResult(managerSection, 'Create todo with valid description', !!todo);
+                    addTestResult(managerSection, 'Trim whitespace', todo.description === 'Valid Todo');
+                    addTestResult(managerSection, 'Default completed status', todo.completed === false);
+                    addTestResult(managerSection, 'Has unique ID', !!todo.id);
+                    addTestResult(managerSection, 'Has createdAt timestamp', typeof todo.createdAt === 'number');
+                } catch (e) {
+                    addTestResult(managerSection, 'Create todo', false, e.message);
+                }
+
+                // Test validation
+                try {
+                    TodoManager.createTodo('');
+                    addTestResult(managerSection, 'Reject empty description', false);
+                } catch (e) {
+                    addTestResult(managerSection, 'Reject empty description', e.message === 'Todo description cannot be empty');
+                }
+
+                try {
+                    TodoManager.createTodo('   ');
+                    addTestResult(managerSection, 'Reject whitespace-only description', false);
+                } catch (e) {
+                    addTestResult(managerSection, 'Reject whitespace-only description', e.message === 'Todo description cannot be empty');
+                }
+
+                // Test getTodos
+                const todos = TodoManager.getTodos();
+                addTestResult(managerSection, 'Get todos returns array', Array.isArray(todos));
+                addTestResult(managerSection, 'Get todos contains created todo', todos.length === 1);
+
+                // Test toggleTodo
+                const todoId = todos[0].id;
+                TodoManager.toggleTodo(todoId);
+                addTestResult(managerSection, 'Toggle todo to completed', TodoManager.getTodos()[0].completed === true);
+                TodoManager.toggleTodo(todoId);
+                addTestResult(managerSection, 'Toggle todo back to incomplete', TodoManager.getTodos()[0].completed === false);
+
+                // Test deleteTodo
+                const deleted = TodoManager.deleteTodo(todoId);
+                addTestResult(managerSection, 'Delete todo', deleted === true);
+                addTestResult(managerSection, 'Todo removed from list', TodoManager.getTodos().length === 0);
+
+                // Test 3: Data Persistence
+                const persistenceSection = createTestSection('Data Persistence Tests');
+                
+                TodoManager.todos = [];
+                TodoManager.createTodo('Persistent Todo');
+                const beforeReload = TodoManager.getTodos().length;
+                
+                TodoManager.loadTodos();
+                addTestResult(persistenceSection, 'Data persists across reload', TodoManager.getTodos().length === beforeReload);
+
+                // Test 4: ID Generation
+                const idSection = createTestSection('ID Generation Tests');
+                TodoManager.todos = [];
+                TodoManager.createTodo('Todo 1');
+                TodoManager.createTodo('Todo 2');
+                const allTodos = TodoManager.getTodos();
+                const uniqueIds = new Set(allTodos.map(t => t.id));
+                addTestResult(idSection, 'Generate unique IDs', uniqueIds.size === allTodos.length);
+                addTestResult(idSection, 'IDs contain timestamp component', allTodos[0].id.includes('-'));
+
+                console.log('All tests completed!');
+            })
+            .catch(error => {
+                console.error('Error loading app.js:', error);
+                testResults.innerHTML = '<p class="fail">Error loading app.js: ' + error.message + '</p>';
+            });
+    </script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Todo Application</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <h1 class="app-title">Todo Application</h1>
+        
+        <div class="input-section">
+            <input 
+                type="text" 
+                id="todo-input" 
+                class="todo-input" 
+                placeholder="Enter todo description"
+                aria-label="Todo description input"
+            />
+            <button 
+                id="add-todo-btn" 
+                class="add-todo-btn"
+                aria-label="Add new todo"
+            >
+                Add Todo
+            </button>
+        </div>
+        
+        <div id="error-container" class="error-container" role="alert" aria-live="polite"></div>
+        
+        <div id="todo-list-container" class="todo-list-container"></div>
+        
+        <div id="empty-state-container" class="empty-state-container"></div>
+    </div>
+    
+    <script src="app.js"></script>
+</body>
+</html>
